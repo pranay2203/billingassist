@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product available in the grocery shop.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the product."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price of the product.",
+          "format": "number"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the product (e.g., Grocery, Personal)."
+        },
+        "stock": {
+          "type": "number",
+          "description": "Current stock quantity of the product."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "price",
+        "category",
+        "stock"
+      ]
+    },
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a customer of the grocery shop.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the customer."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the customer."
+        },
+        "customerType": {
+          "type": "string",
+          "description": "Type of customer (Regular or Premium)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "customerType"
+      ]
+    },
+    "CartItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CartItem",
+      "type": "object",
+      "description": "Represents an item in the shopping cart.",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N CartItem)"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Quantity of the product in the cart."
+        }
+      },
+      "required": [
+        "productId",
+        "quantity"
+      ]
+    },
+    "Bill": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Bill",
+      "type": "object",
+      "description": "Represents a bill generated for a customer's purchase.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the bill."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to Customer. (Relationship: Customer 1:N Bill)"
+        },
+        "items": {
+          "type": "array",
+          "description": "List of cart items in the bill, storing product id and quantity. ",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Subtotal amount of the bill before discounts."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Total discount applied to the bill."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final total amount of the bill after discounts."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the bill was generated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "customerId",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores product information. Accessible to all authenticated users for reading, but write access should be restricted to admins (roles to be defined outside the current schema).",
+          "params": [
+            {
+              "name": "productId",
+              "description": "Unique identifier for the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "users/{userId}/customer",
+        "definition": {
+          "entityName": "Customer",
+          "schema": {
+            "$ref": "#/backend/entities/Customer"
+          },
+          "description": "Stores customer information. Only the authenticated user can read/write their own data.  Secured by path-based ownership using the userId.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user. Corresponds to Firebase auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "users/{userId}/bills/{billId}",
+        "definition": {
+          "entityName": "Bill",
+          "schema": {
+            "$ref": "#/backend/entities/Bill"
+          },
+          "description": "Stores bill information. Only the authenticated user can read/write their own bills. Includes denormalized 'customerId' to ensure authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user. Corresponds to Firebase auth UID."
+            },
+            {
+              "name": "billId",
+              "description": "Unique identifier for the bill."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for the Grocery Billing System, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs.  It leverages denormalization to avoid `get()` calls in security rules and structural segregation to simplify the security posture of the database. \n\n**Authorization Independence:** Authorization is enforced based on the authenticated user (`request.auth.uid`). No `get()` calls are needed in the rules, ensuring atomic operations and simpler debugging.\n\n**Structural Segregation:** Each collection is designed with a specific security purpose.  For example, products are globally readable, while bills are owned by individual users.\n\n**Access Modeling:**\n*   **Products:** Stored in a top-level `products` collection, accessible to all authenticated users.\n*   **Customers:** Stored under `/users/{userId}/customer`, ensuring only the user can access their customer profile.\n*   **Bills:** Stored under `/users/{userId}/bills/{billId}`, ensuring that a user can only access their own bills. Includes denormalized `customerId` to keep clear ownership even if customer data changes.\n\n**QAPs Support:**\n*   The segregation of data into collections with well-defined security postures allows for secure list operations. For example, listing products requires no filtering based on user roles.\n\n\n"
+  }
+}

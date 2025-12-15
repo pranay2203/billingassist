@@ -1,0 +1,129 @@
+/**
+ * This ruleset enforces a strict security model for a Grocery Billing System.
+ *
+ * Core Philosophy: The security model is centered on user ownership. Each user has exclusive control over their personal
+ * data, such as their customer profile and billing history. Publicly accessible data, like the product catalog, is
+ * read-only for authenticated users, with write operations reserved for future administrative roles. This approach,
+ * known as Authorization Independence, ensures that security checks are fast, simple, and do not require expensive
+ * cross-document reads (`get()` calls).
+ *
+ * Data Structure:
+ * - /products/{productId}: A top-level collection containing product information. This data is intended for public read access.
+ * - /users/{userId}/...: All user-specific data is nested under a path containing the user's unique authentication ID.
+ *   - /users/{userId}/customer/{customerId}: Stores a user's customer profile.
+ *   - /users/{userId}/bills/{billId}: Stores a user's billing history.
+ *
+ * Key Security Decisions:
+ * - Strict User Data Segregation: All data under `/users/{userId}` is strictly controlled by the user whose UID matches `{userId}`. This prevents users from accessing or even listing each other's private information.
+ * - Product Catalog Security: The product catalog is readable by any signed-in user but is currently locked down from all client-side writes. An administrative system (e.g., a backend function or a specific user role) is required to manage products.
+ * - Default Deny: Any path not explicitly matched is inaccessible.
+ * - Relational Integrity: On creation, documents must contain an ownership field (e.g., `customerId`) that matches the user's ID from the path. This field is enforced as immutable on updates, preventing re-association of documents.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------
+    // Helper Functions
+    // --------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Checks for ownership on an existing document. Used for update and delete operations
+     * to prevent acting on documents that do not exist.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that a new Customer document has its 'id' field correctly
+     * set to the owner's user ID, ensuring relational integrity.
+     */
+    function isCreatingValidCustomer(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Ensures the 'id' field of a Customer document cannot be changed after creation.
+     */
+    function isCustomerImmutable() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates that a new Bill document has its 'customerId' field correctly
+     * set to the owner's user ID, ensuring relational integrity.
+     */
+    function isCreatingValidBill(userId) {
+      return request.resource.data.customerId == userId;
+    }
+
+    /**
+     * Ensures the 'customerId' field of a Bill document cannot be changed after creation.
+     */
+    function isBillImmutable() {
+      return request.resource.data.customerId == resource.data.customerId;
+    }
+
+    // --------------------------------
+    // Collection Rules
+    // --------------------------------
+
+    /**
+     * @description Controls access to the public product catalog.
+     * @path /products/{productId}
+     * @allow (get) An authenticated user can read any product document.
+     * @deny (create) An anonymous or authenticated user trying to create a product. Writes are disabled.
+     * @principle Public read access for authenticated users, with writes locked down pending admin implementation.
+     */
+    match /products/{productId} {
+      allow get, list: if isSignedIn();
+      allow create: if false; // TODO: Implement admin-only access for creating products.
+      allow update: if false; // TODO: Implement admin-only access for updating products.
+      allow delete: if false; // TODO: Implement admin-only access for deleting products.
+    }
+
+    /**
+     * @description Secures a user's private customer profile document.
+     * @path /users/{userId}/customer/{customerId}
+     * @allow (create) A signed-in user creates their own customer profile, correctly setting the 'id' field.
+     * @deny (get) A user attempts to read another user's customer profile.
+     * @principle Restricts all access to the document owner and validates relational integrity.
+     */
+    match /users/{userId}/customer/{customerId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && isCreatingValidCustomer(userId);
+      allow update: if isExistingOwner(userId) && isCustomerImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Secures a user's private bill documents.
+     * @path /users/{userId}/bills/{billId}
+     * @allow (list) A signed-in user lists their own past bills.
+     * @deny (update) A user tries to change the `customerId` on another user's bill.
+     * @principle Restricts all access to the document owner and validates relational integrity.
+     */
+    match /users/{userId}/bills/{billId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && isCreatingValidBill(userId);
+      allow update: if isExistingOwner(userId) && isBillImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

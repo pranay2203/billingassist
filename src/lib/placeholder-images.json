@@ -1,0 +1,40 @@
+{
+  "placeholderImages": [
+    {
+      "id": "milk",
+      "description": "A carton of milk on a table.",
+      "imageUrl": "https://images.unsplash.com/photo-1550583724-b2692b2ae389?q=80&w=1287&auto=format&fit=crop",
+      "imageHint": "milk carton"
+    },
+    {
+      "id": "bread",
+      "description": "A loaf of fresh bread.",
+      "imageUrl": "https://images.unsplash.com/photo-1598373182133-52452f769158?q=80&w=1470&auto=format&fit=crop",
+      "imageHint": "bread loaf"
+    },
+    {
+      "id": "rice",
+      "description": "A bowl of uncooked white rice.",
+      "imageUrl": "https://images.unsplash.com/photo-1586201375765-c1235436e264?q=80&w=1287&auto=format&fit=crop",
+      "imageHint": "rice bowl"
+    },
+    {
+      "id": "oil",
+      "description": "A bottle of cooking oil.",
+      "imageUrl": "https://images.unsplash.com/photo-1620921094759-906a6b0d91a3?q=80&w=1287&auto=format&fit=crop",
+      "imageHint": "cooking oil"
+    },
+    {
+      "id": "soap",
+      "description": "A bar of soap.",
+      "imageUrl": "https://images.unsplash.com/photo-1582737699113-26153ab2033c?q=80&w=1287&auto=format&fit=crop",
+      "imageHint": "soap bar"
+    },
+    {
+      "id": "shampoo",
+      "description": "A bottle of shampoo.",
+      "imageUrl": "https://images.unsplash.com/photo-1556912922-3594f83a4781?q=80&w=1470&auto=format&fit=crop",
+      "imageHint": "shampoo bottle"
+    }
+  ]
+}
